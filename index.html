@@ -14,21 +14,23 @@ box-shadow:0 12px 0 #07504c;font:900 30px system-ui,sans-serif}
 #msg{font-size:21px;font-weight:700;min-height:3em;margin:0;max-width:22em}
 #bar{width:min(80vw,340px);height:12px;border-radius:9px;background:#07504c;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#ffc93c}
 /* Der Spotify-Player bleibt unsichtbar, damit Titel und Interpret geheim sind. */
-#wrap{position:fixed;left:0;bottom:0;width:320px;height:80px;opacity:.01;pointer-events:none;z-index:-1}
+#wrap{position:fixed;left:0;bottom:0;width:320px;height:80px;opacity:.01;pointer-events:none;z-index:-2}
+#cover{position:fixed;left:0;bottom:0;width:340px;height:100px;background:#0b6e69;z-index:-1}
 @media(prefers-reduced-motion:reduce){#disc.spin{animation:none}}
 </style></head><body>
 <h1>HIT</h1>
 <button id="disc" disabled>Lädt</button>
 <div><p id="msg">Einen Moment …</p><div id="bar"><i></i></div></div>
 <p id="dbg" style="margin:0;font-size:14px"></p>
+<div id="cover"></div>
 <div id="wrap" aria-hidden="true"><div id="player"></div></div>
 <script>
 {
-const WAIT=3, PLAY=30, TEST='006Ndmw2hHxvnLbJsBFnPx';
+const WAIT=3, PLAY=20, TEST='006Ndmw2hHxvnLbJsBFnPx';
 const $=s=>document.querySelector(s), disc=$('#disc'), msg=$('#msg'), bar=$('#bar i');
 const DEBUG=location.search.includes('test'), dbg=$('#dbg');
 const id=()=>{const h=location.hash.slice(1);return /^[A-Za-z0-9]{22}$/.test(h)?h:TEST};
-let ctl, state='load', timer, guard, used=false, played=0, last=0, moved=0, tried=0, playing=false, pos=-1, adv=0, ev=0, fixes=0;
+let ctl, state='load', timer, guard, used=false, played=0, last=0, moved=0, tried=0, playing=false, pos=-1, adv=0, ev=0, fixes=0, dur=0, loop=0;
 const show=(s,label,text)=>{state=s;disc.textContent=label;msg.textContent=text;disc.disabled=!(s==='ready'||s==='done');
   disc.className=s==='count'?'big':s==='play'?'spin':''};
 const stopTimers=()=>{clearInterval(timer);clearTimeout(guard)};
@@ -36,6 +38,8 @@ const ready=()=>{bar.style.width=0;show('ready','START',location.hash.length>1?'
 const finish=()=>{stopTimers();ctl.pause();bar.style.width='100%';show('done','NOCHMAL','Zeit ist um! In welches Jahr gehört das Lied?');navigator.vibrate&&navigator.vibrate(300)};
 const run=()=>{clearTimeout(guard);played=0;last=moved=adv=Date.now();playing=true;fixes=0;show('play','','Hört gut zu …');
   timer=setInterval(()=>{const now=Date.now();
+    /* Kurz vor dem Ende des Ausschnitts von vorn beginnen, damit keine Pause entsteht. */
+    if(playing&&dur>0&&now-loop>2000&&pos+now-adv>=dur-350&&played<PLAY*1000-400){loop=adv=now;pos=0;ctl.seek(0)}
     /* Spotify meldet manchmal keine Pause, obwohl nichts mehr läuft: dann neu anstossen. */
     if(playing&&now-adv>2500){playing=false;fixes++;tried=adv=now;ctl.seek(0);ctl.resume()}
     if(playing){played+=now-last;moved=now}
@@ -54,7 +58,7 @@ addEventListener('hashchange',()=>location.reload());
 window.onSpotifyIframeApiReady=api=>api.createController($('#player'),{uri:'spotify:track:'+id(),width:320,height:80},c=>{
   ctl=c;c.addListener('ready',()=>{if(state==='load')ready()});
   c.addListener('playback_update',e=>{const d=e.data;
-    ev++;if(d.position!==pos){pos=d.position;adv=Date.now()}
+    ev++;dur=d.duration;if(d.position!==pos){pos=d.position;adv=Date.now()}
     if(DEBUG)dbg.textContent='Test: Spotify '+(pos/1000).toFixed(1)+' s von '+(d.duration/1000).toFixed(1)+' s, Pause '+(d.isPaused?'ja':'nein')+', Laden '+(d.isBuffering?'ja':'nein')+', gespielt '+(played/1000).toFixed(1)+' s, Meldungen '+ev+', Neustarts '+fixes;
     if(state==='wait'&&!d.isPaused&&d.position>0)run();
     else if(state==='play'){
