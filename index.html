@@ -65,7 +65,7 @@ window.onSpotifyIframeApiReady=api=>api.createController($('#player'),{uri:'spot
       playing=!d.isPaused&&Date.now()-adv<2500;
       if(d.isPaused&&d.duration>0&&d.position>=d.duration-700){ /* Ausschnitt zu Ende */
         if(played>=PLAY*900)finish();else{ctl.seek(0);ctl.resume();tried=Date.now()}}}})});
-setTimeout(()=>{if(state==='load')msg.textContent='Spotify lädt nicht. Prüfe das Internet und lade die Seite neu.'},15000);
+{let n=3;try{n=+sessionStorage.getItem('n')||0;sessionStorage.setItem('n',n+1)}catch(e){} if(n>0&&n<4)msg.textContent='Spotify braucht etwas länger …'; disc.addEventListener('click',()=>{try{sessionStorage.removeItem('n')}catch(e){}}); setTimeout(()=>{if(state!=='load')return;if(n<3){location.reload();return} show('done','NEU LADEN','Spotify lädt nicht. Prüfe das Internet und tippe auf NEU LADEN.');disc.onclick=()=>location.reload()},[6000,8000,10000][n]||15000)}
 }
 </script>
 <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
