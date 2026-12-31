@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>HIT</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#0b6e69;color:#fff6dc;font:18px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:28px 20px;text-align:center;overflow-x:hidden}
+h1{margin:0;font-size:52px;line-height:1;font-weight:900;letter-spacing:.04em}
+#disc{width:min(76vw,44vh,340px);aspect-ratio:1;border:0;border-radius:50%;padding:0;cursor:pointer;color:#2a1410;
+background:radial-gradient(circle,#ffc93c 0 34%,#e8502f 34.5% 38%,#1c1a1d 38.5% 50%,#343036 50.5% 51%,#1c1a1d 51.5% 58%,#343036 58.5% 59%,#1c1a1d 59.5% 66%,#343036 66.5% 67%,#1c1a1d 67.5%);
+box-shadow:0 12px 0 #07504c;font:900 30px system-ui,sans-serif}
+#disc:disabled{color:#2a1410;opacity:1}#disc:focus-visible{outline:4px solid #fff}
+#disc.big{font-size:84px}#disc.spin{animation:s 3s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+#msg{font-size:21px;font-weight:700;min-height:3em;margin:0;max-width:22em}
+#bar{width:min(80vw,340px);height:12px;border-radius:9px;background:#07504c;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#ffc93c}
+/* Der Spotify-Player bleibt unsichtbar, damit Titel und Interpret geheim sind. */
+#wrap{position:fixed;left:0;bottom:0;width:320px;height:80px;opacity:.01;pointer-events:none;z-index:-1}
+@media(prefers-reduced-motion:reduce){#disc.spin{animation:none}}
+</style></head><body>
+<h1>HIT</h1>
+<button id="disc" disabled>Lädt</button>
+<div><p id="msg">Einen Moment …</p><div id="bar"><i></i></div></div>
+<div id="wrap" aria-hidden="true"><div id="player"></div></div>
+<script>
+{
+const WAIT=3, PLAY=30, TEST='006Ndmw2hHxvnLbJsBFnPx';
+const $=s=>document.querySelector(s), disc=$('#disc'), msg=$('#msg'), bar=$('#bar i');
+const id=()=>{const h=location.hash.slice(1);return /^[A-Za-z0-9]{22}$/.test(h)?h:TEST};
+let ctl, state='load', timer, guard, begun=0, used=false;
+const show=(s,label,text)=>{state=s;disc.textContent=label;msg.textContent=text;disc.disabled=!(s==='ready'||s==='done');
+  disc.className=s==='count'?'big':s==='play'?'spin':''};
+const stopTimers=()=>{clearInterval(timer);clearTimeout(guard)};
+const ready=()=>{bar.style.width=0;show('ready','START',location.hash.length>1?'Tippe auf START und dreh das Handy um.':'Testlied: Tippe auf START.')};
+const finish=()=>{stopTimers();ctl.pause();bar.style.width='100%';show('done','NOCHMAL','Zeit ist um! In welches Jahr gehört das Lied?');navigator.vibrate&&navigator.vibrate(300)};
+const run=()=>{begun=Date.now();clearTimeout(guard);show('play','','Hört gut zu …');
+  timer=setInterval(()=>{const t=(Date.now()-begun)/1000;bar.style.width=Math.min(100,t/PLAY*100)+'%';if(t>=PLAY)finish()},100)};
+const start=()=>{let n=WAIT;bar.style.width=0;show('count',n,'Handy jetzt umdrehen!');
+  timer=setInterval(()=>{if(--n>0){disc.textContent=n;return}
+    clearInterval(timer);show('wait','…','Musik startet …');
+    if(used){ctl.seek(0);ctl.resume()}else ctl.play();used=true;
+    guard=setTimeout(()=>{ctl.pause();show('done','NOCHMAL','Die Musik ist nicht gestartet. Prüfe das Internet und tippe auf NOCHMAL.')},9000)},1000)};
+disc.onclick=start;
+addEventListener('hashchange',()=>location.reload());
+window.onSpotifyIframeApiReady=api=>api.createController($('#player'),{uri:'spotify:track:'+id(),width:320,height:80},c=>{
+  ctl=c;c.addListener('ready',()=>{if(state==='load')ready()});
+  c.addListener('playback_update',e=>{const d=e.data;
+    if(state==='wait'&&!d.isPaused&&d.position>0)run();
+    else if(state==='play'&&d.isPaused&&Date.now()-begun>2000)finish()})});
+setTimeout(()=>{if(state==='load')msg.textContent='Spotify lädt nicht. Prüfe das Internet und lade die Seite neu.'},15000);
+}
+</script>
+<script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+</body></html>
