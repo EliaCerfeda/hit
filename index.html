@@ -20,20 +20,24 @@ box-shadow:0 12px 0 #07504c;font:900 30px system-ui,sans-serif}
 <h1>HIT</h1>
 <button id="disc" disabled>Lädt</button>
 <div><p id="msg">Einen Moment …</p><div id="bar"><i></i></div></div>
+<p id="dbg" style="margin:0;font-size:14px"></p>
 <div id="wrap" aria-hidden="true"><div id="player"></div></div>
 <script>
 {
 const WAIT=3, PLAY=30, TEST='006Ndmw2hHxvnLbJsBFnPx';
 const $=s=>document.querySelector(s), disc=$('#disc'), msg=$('#msg'), bar=$('#bar i');
+const DEBUG=location.search.includes('test'), dbg=$('#dbg');
 const id=()=>{const h=location.hash.slice(1);return /^[A-Za-z0-9]{22}$/.test(h)?h:TEST};
-let ctl, state='load', timer, guard, used=false, played=0, last=0, moved=0, tried=0, playing=false;
+let ctl, state='load', timer, guard, used=false, played=0, last=0, moved=0, tried=0, playing=false, pos=-1, adv=0, ev=0, fixes=0;
 const show=(s,label,text)=>{state=s;disc.textContent=label;msg.textContent=text;disc.disabled=!(s==='ready'||s==='done');
   disc.className=s==='count'?'big':s==='play'?'spin':''};
 const stopTimers=()=>{clearInterval(timer);clearTimeout(guard)};
 const ready=()=>{bar.style.width=0;show('ready','START',location.hash.length>1?'Tippe auf START und dreh das Handy um.':'Testlied: Tippe auf START.')};
 const finish=()=>{stopTimers();ctl.pause();bar.style.width='100%';show('done','NOCHMAL','Zeit ist um! In welches Jahr gehört das Lied?');navigator.vibrate&&navigator.vibrate(300)};
-const run=()=>{clearTimeout(guard);played=0;last=moved=Date.now();playing=true;show('play','','Hört gut zu …');
+const run=()=>{clearTimeout(guard);played=0;last=moved=adv=Date.now();playing=true;fixes=0;show('play','','Hört gut zu …');
   timer=setInterval(()=>{const now=Date.now();
+    /* Spotify meldet manchmal keine Pause, obwohl nichts mehr läuft: dann neu anstossen. */
+    if(playing&&now-adv>2500){playing=false;fixes++;tried=adv=now;ctl.seek(0);ctl.resume()}
     if(playing){played+=now-last;moved=now}
     else if(now-moved>12000){stopTimers();ctl.pause();show('done','NOCHMAL','Die Musik wurde unterbrochen. Tippe auf NOCHMAL.');return}
     else if(now-tried>1000){tried=now;ctl.resume()}
@@ -50,9 +54,11 @@ addEventListener('hashchange',()=>location.reload());
 window.onSpotifyIframeApiReady=api=>api.createController($('#player'),{uri:'spotify:track:'+id(),width:320,height:80},c=>{
   ctl=c;c.addListener('ready',()=>{if(state==='load')ready()});
   c.addListener('playback_update',e=>{const d=e.data;
+    ev++;if(d.position!==pos){pos=d.position;adv=Date.now()}
+    if(DEBUG)dbg.textContent='Test: Spotify '+(pos/1000).toFixed(1)+' s von '+(d.duration/1000).toFixed(1)+' s, Pause '+(d.isPaused?'ja':'nein')+', Laden '+(d.isBuffering?'ja':'nein')+', gespielt '+(played/1000).toFixed(1)+' s, Meldungen '+ev+', Neustarts '+fixes;
     if(state==='wait'&&!d.isPaused&&d.position>0)run();
     else if(state==='play'){
-      playing=!d.isPaused;
+      playing=!d.isPaused&&Date.now()-adv<2500;
       if(d.isPaused&&d.duration>0&&d.position>=d.duration-700){ /* Ausschnitt zu Ende */
         if(played>=PLAY*900)finish();else{ctl.seek(0);ctl.resume();tried=Date.now()}}}})});
 setTimeout(()=>{if(state==='load')msg.textContent='Spotify lädt nicht. Prüfe das Internet und lade die Seite neu.'},15000);
