@@ -26,15 +26,21 @@ box-shadow:0 12px 0 #07504c;font:900 30px system-ui,sans-serif}
 const WAIT=3, PLAY=30, TEST='006Ndmw2hHxvnLbJsBFnPx';
 const $=s=>document.querySelector(s), disc=$('#disc'), msg=$('#msg'), bar=$('#bar i');
 const id=()=>{const h=location.hash.slice(1);return /^[A-Za-z0-9]{22}$/.test(h)?h:TEST};
-let ctl, state='load', timer, guard, begun=0, used=false;
+let ctl, state='load', timer, guard, used=false, played=0, last=0, moved=0, tried=0, playing=false;
 const show=(s,label,text)=>{state=s;disc.textContent=label;msg.textContent=text;disc.disabled=!(s==='ready'||s==='done');
   disc.className=s==='count'?'big':s==='play'?'spin':''};
 const stopTimers=()=>{clearInterval(timer);clearTimeout(guard)};
 const ready=()=>{bar.style.width=0;show('ready','START',location.hash.length>1?'Tippe auf START und dreh das Handy um.':'Testlied: Tippe auf START.')};
 const finish=()=>{stopTimers();ctl.pause();bar.style.width='100%';show('done','NOCHMAL','Zeit ist um! In welches Jahr gehört das Lied?');navigator.vibrate&&navigator.vibrate(300)};
-const run=()=>{begun=Date.now();clearTimeout(guard);show('play','','Hört gut zu …');
-  timer=setInterval(()=>{const t=(Date.now()-begun)/1000;bar.style.width=Math.min(100,t/PLAY*100)+'%';if(t>=PLAY)finish()},100)};
-const start=()=>{let n=WAIT;bar.style.width=0;show('count',n,'Handy jetzt umdrehen!');
+const run=()=>{clearTimeout(guard);played=0;last=moved=Date.now();playing=true;show('play','','Hört gut zu …');
+  timer=setInterval(()=>{const now=Date.now();
+    if(playing){played+=now-last;moved=now}
+    else if(now-moved>12000){stopTimers();ctl.pause();show('done','NOCHMAL','Die Musik wurde unterbrochen. Tippe auf NOCHMAL.');return}
+    else if(now-tried>1000){tried=now;ctl.resume()}
+    last=now;bar.style.width=Math.min(100,played/PLAY/10)+'%';if(played>=PLAY*1000)finish()},100)};
+/* Bildschirm anlassen, damit die Musik nicht abbricht. */
+const awake=()=>{try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}};
+const start=()=>{let n=WAIT;awake();bar.style.width=0;show('count',n,'Handy jetzt umdrehen!');
   timer=setInterval(()=>{if(--n>0){disc.textContent=n;return}
     clearInterval(timer);show('wait','…','Musik startet …');
     if(used){ctl.seek(0);ctl.resume()}else ctl.play();used=true;
@@ -45,7 +51,10 @@ window.onSpotifyIframeApiReady=api=>api.createController($('#player'),{uri:'spot
   ctl=c;c.addListener('ready',()=>{if(state==='load')ready()});
   c.addListener('playback_update',e=>{const d=e.data;
     if(state==='wait'&&!d.isPaused&&d.position>0)run();
-    else if(state==='play'&&d.isPaused&&Date.now()-begun>2000)finish()})});
+    else if(state==='play'){
+      playing=!d.isPaused;
+      if(d.isPaused&&d.duration>0&&d.position>=d.duration-700){ /* Ausschnitt zu Ende */
+        if(played>=PLAY*900)finish();else{ctl.seek(0);ctl.resume();tried=Date.now()}}}})});
 setTimeout(()=>{if(state==='load')msg.textContent='Spotify lädt nicht. Prüfe das Internet und lade die Seite neu.'},15000);
 }
 </script>
