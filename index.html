@@ -39,7 +39,7 @@ const finish=()=>{stopTimers();ctl.pause();bar.style.width='100%';show('done','N
 const run=()=>{clearTimeout(guard);played=0;last=moved=adv=Date.now();playing=true;fixes=0;show('play','','Hört gut zu …');
   timer=setInterval(()=>{const now=Date.now();
     /* Kurz vor dem Ende des Ausschnitts von vorn beginnen, damit keine Pause entsteht. */
-    if(playing&&dur>0&&now-loop>2000&&pos+now-adv>=dur-350&&played<PLAY*1000-400){loop=adv=now;pos=0;ctl.seek(0)}
+    if(playing&&dur>0&&now-loop>2000&&pos+now-adv>=dur-1200&&played<PLAY*1000-1300){loop=adv=now;pos=0;ctl.seek(0)} /* Falls der Ausschnitt trotzdem zu Ende ist: sofort neu starten. */ if(playing&&dur>0&&pos>=dur-900&&now-adv>500&&now-loop>700&&played<PLAY*1000-600){loop=now;fixes++;ctl.seek(0);ctl.resume()}
     /* Spotify meldet manchmal keine Pause, obwohl nichts mehr läuft: dann neu anstossen. */
     if(playing&&now-adv>2500){playing=false;fixes++;tried=adv=now;ctl.seek(0);ctl.resume()}
     if(playing){played+=now-last;moved=now}
